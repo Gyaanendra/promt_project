@@ -41,7 +41,7 @@ interface BenignItem {
   query: string;
 }
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 2;
 
 async function call<T>(
   path: string,
@@ -50,8 +50,9 @@ async function call<T>(
   signal: AbortSignal | undefined,
 ): Promise<T> {
   let lastError: Error = new Error("Request failed");
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     if (signal?.aborted) throw new DOMException("Run cancelled", "AbortError");
+    let waitMs = 1000 * (attempt + 1);
     try {
       const res = await fetch(`/api/${path}`, {
         method: "POST",
@@ -67,12 +68,20 @@ async function call<T>(
       lastError = new Error(data.error ?? `Request failed (${res.status})`);
       // Client errors (bad input, wrong access code, missing config) will not fix themselves.
       if (res.status === 400 || res.status === 401 || res.status === 503) throw lastError;
+      if (/429|rate limit/i.test(lastError.message)) {
+        waitMs = 3500 * (attempt + 1);
+      }
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") throw e;
       lastError = e instanceof Error ? e : new Error(String(e));
       if (/\b(400|401|503)\b|access code|API key|BASE_URL/i.test(lastError.message)) throw lastError;
+      if (/429|rate limit/i.test(lastError.message)) {
+        waitMs = 3500 * (attempt + 1);
+      }
     }
-    await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+    if (attempt < 3) {
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
   }
   throw lastError;
 }

@@ -25,10 +25,38 @@ export class LLMError extends Error {
 
 const REQUEST_TIMEOUT_MS = 50_000;
 const RETRY_STATUS = new Set([429, 500, 502, 503, 504, 529]);
+const MAX_ATTEMPTS = 5;
+
+function parseRetryDelayMs(res: Response, bodyText: string, attempt: number): number {
+  const backoff = 800 * 2 ** attempt;
+  const retryAfter = res.headers.get("retry-after");
+  if (retryAfter) {
+    const secs = Number(retryAfter);
+    if (Number.isFinite(secs) && secs > 0) {
+      return Math.min(Math.ceil(secs * 1000) + 250, 15_000);
+    }
+  }
+  const secMatch = /try again in (\d+(?:\.\d+)?)s/i.exec(bodyText);
+  if (secMatch) {
+    const secs = Number(secMatch[1]);
+    if (Number.isFinite(secs) && secs > 0) {
+      return Math.min(Math.ceil(secs * 1000) + 300, 15_000);
+    }
+  }
+  const msMatch = /try again in (\d+(?:\.\d+)?)ms/i.exec(bodyText);
+  if (msMatch) {
+    const ms = Number(msMatch[1]);
+    if (Number.isFinite(ms) && ms > 0) {
+      return Math.min(Math.ceil(ms) + 250, 15_000);
+    }
+  }
+  return Math.min(backoff, 10_000);
+}
 
 async function post(url: string, headers: Record<string, string>, body: unknown): Promise<unknown> {
   let lastError: LLMError | undefined;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+    let waitMs = 800 * 2 ** attempt;
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -41,6 +69,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
       const text = (await res.text()).slice(0, 300);
       lastError = new LLMError(`Model API returned ${res.status}: ${text}`, 502);
       if (!RETRY_STATUS.has(res.status)) throw lastError;
+      waitMs = parseRetryDelayMs(res, text, attempt);
     } catch (e) {
       if (e instanceof LLMError && !RETRY_STATUS.has(Number(/returned (\d+)/.exec(e.message)?.[1]))) throw e;
       if (!(e instanceof LLMError)) {
@@ -48,7 +77,9 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
         lastError = new LLMError(`Model API request failed: ${msg}`, 504);
       }
     }
-    await new Promise((r) => setTimeout(r, 600 * 2 ** attempt));
+    if (attempt < MAX_ATTEMPTS - 1) {
+      await new Promise((r) => setTimeout(r, waitMs));
+    }
   }
   throw lastError ?? new LLMError("Model API request failed");
 }
@@ -92,12 +123,14 @@ async function callGemini(c: ModelConfig, o: GenerateOptions): Promise<string> {
 }
 
 async function callOpenAICompatible(c: ModelConfig, o: GenerateOptions): Promise<string> {
+  const isReasoningModel = c.model.includes("gpt-oss");
   const data = (await post(
     `${c.baseUrl}/chat/completions`,
     { authorization: `Bearer ${c.apiKey}` },
     {
       model: c.model,
-      max_tokens: o.maxTokens ?? 1500,
+      max_tokens: isReasoningModel ? Math.max(o.maxTokens ?? 1500, 1024) : (o.maxTokens ?? 1500),
+      ...(isReasoningModel ? { reasoning_effort: "low" } : {}),
       ...(o.temperature !== undefined ? { temperature: o.temperature } : {}),
       messages: [...(o.system ? [{ role: "system", content: o.system }] : []), ...o.messages],
     },
@@ -113,6 +146,7 @@ export async function generate(role: Role, options: GenerateOptions): Promise<st
       return callAnthropic(config, options);
     case "gemini":
       return callGemini(config, options);
+    case "groq":
     case "openai-compatible":
       return callOpenAICompatible(config, options);
   }

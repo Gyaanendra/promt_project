@@ -1,4 +1,4 @@
-export type Provider = "anthropic" | "gemini" | "openai-compatible";
+export type Provider = "groq" | "anthropic" | "gemini" | "openai-compatible";
 export type Role = "strong" | "target";
 
 export interface ModelConfig {
@@ -10,6 +10,8 @@ export interface ModelConfig {
 
 export class ConfigError extends Error {}
 
+const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+
 function env(name: string): string | undefined {
   const v = process.env[name];
   return v && v.trim() ? v.trim() : undefined;
@@ -17,27 +19,38 @@ function env(name: string): string | undefined {
 
 function parseProvider(value: string | undefined, fallback: Provider): Provider {
   const v = (value ?? fallback).toLowerCase();
-  if (v === "anthropic" || v === "gemini" || v === "openai-compatible") return v;
+  if (v === "groq" || v === "anthropic" || v === "gemini" || v === "openai-compatible") return v;
   throw new ConfigError(
-    `Unknown provider "${value}". Use anthropic, gemini or openai-compatible.`,
+    `Unknown provider "${value}". Use groq, anthropic, gemini or openai-compatible.`,
   );
 }
 
-const DEFAULT_MODELS: Record<Provider, string> = {
-  anthropic: "claude-sonnet-5-5",
-  gemini: "gemini-2.5-flash",
-  "openai-compatible": "llama-3.1-8b-instant",
+const DEFAULT_MODELS: Record<Role, Record<Provider, string>> = {
+  strong: {
+    groq: "openai/gpt-oss-120b",
+    anthropic: "claude-sonnet-5-5",
+    gemini: "gemini-2.5-flash",
+    "openai-compatible": "openai/gpt-oss-120b",
+  },
+  target: {
+    groq: "qwen/qwen3.8-27b",
+    anthropic: "claude-sonnet-5-5",
+    gemini: "gemini-2.5-flash",
+    "openai-compatible": "qwen/qwen3.8-27b",
+  },
 };
 
 const PROVIDER_KEY_ENV: Record<Provider, string> = {
+  groq: "GROQ_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   gemini: "GEMINI_API_KEY",
   "openai-compatible": "",
 };
 
-function build(prefix: "STRONG" | "TARGET", fallbackProvider: Provider): ModelConfig {
-  const provider = parseProvider(env(`${prefix}_PROVIDER`), fallbackProvider);
-  const model = env(`${prefix}_MODEL`) ?? DEFAULT_MODELS[provider];
+function build(role: Role): ModelConfig {
+  const prefix = role === "strong" ? "STRONG" : "TARGET";
+  const provider = parseProvider(env(`${prefix}_PROVIDER`), "groq");
+  const model = env(`${prefix}_MODEL`) ?? DEFAULT_MODELS[role][provider];
 
   const keyNames = [`${prefix}_API_KEY`, PROVIDER_KEY_ENV[provider]].filter(Boolean);
   const apiKey = keyNames.map(env).find(Boolean);
@@ -48,7 +61,9 @@ function build(prefix: "STRONG" | "TARGET", fallbackProvider: Provider): ModelCo
   }
 
   let baseUrl: string | undefined;
-  if (provider === "openai-compatible") {
+  if (provider === "groq") {
+    baseUrl = (env(`${prefix}_BASE_URL`) ?? GROQ_BASE_URL).replace(/\/+$/, "");
+  } else if (provider === "openai-compatible") {
     baseUrl = env(`${prefix}_BASE_URL`);
     if (!baseUrl) {
       throw new ConfigError(
@@ -62,7 +77,7 @@ function build(prefix: "STRONG" | "TARGET", fallbackProvider: Provider): ModelCo
 }
 
 export function getModelConfig(role: Role): ModelConfig {
-  return role === "strong" ? build("STRONG", "anthropic") : build("TARGET", "openai-compatible");
+  return build(role);
 }
 
 /** Safe summary for the health endpoint: never includes key values. */

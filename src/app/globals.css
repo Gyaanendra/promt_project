@@ -407,6 +407,89 @@ table.editorial-table tr.clickable:hover {
   animation: spinSlow 32s linear infinite;
 }
 
+@keyframes pulseRing {
+  0% {
+    box-shadow: 0 0 0 0 rgba(27, 72, 158, 0.35);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(27, 72, 158, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(27, 72, 158, 0);
+  }
+}
+
+.pulse-ring-active {
+  animation: pulseRing 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+/* Cobalt Etching Footer Links */
+.footer-etching-link {
+  font-size: 14px;
+  color: #6a655d;
+  text-decoration: none;
+  transition: color 0.16s ease, transform 0.16s ease;
+  display: inline-block;
+}
+
+.footer-etching-link:hover {
+  color: #1b489e;
+  transform: translateX(2px);
+}
+
+.footer-overlay-content {
+  position: relative;
+  z-index: 10;
+  padding-top: 28px;
+  padding-bottom: 12px;
+}
+
+.footer-etching-stage {
+  position: relative;
+  width: 100%;
+  line-height: 0;
+  overflow: hidden;
+}
+
+.footer-citadel-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@media (min-width: 901px) {
+  .footer-overlay-content {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding-top: clamp(56px, 6.2vw, 94px);
+    padding-bottom: 0;
+  }
+  .footer-etching-stage {
+    height: auto;
+  }
+  .footer-citadel-img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+}
+
+/* Studio Multi-Column Split View */
+.studio-column-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.92fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .studio-column-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Responsive adjustments */
 @media (max-width: 900px) {
   .desktop-only {

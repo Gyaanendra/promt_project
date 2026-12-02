@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import BrandLogo from "./BrandLogo";
 
 interface NavbarProps {
   current?: "landing" | "app";
@@ -16,7 +17,7 @@ export default function Navbar({ current = "landing" }: NavbarProps) {
         position: "sticky",
         top: 0,
         zIndex: 50,
-        backgroundColor: "rgba(253, 252, 252, 0.92)",
+        backgroundColor: "rgba(253, 252, 252, 0.97)",
         backdropFilter: "blur(16px)",
         WebkitBackdropFilter: "blur(16px)",
         borderBottom: "none", // Explicitly borderless per design
@@ -37,41 +38,21 @@ export default function Navbar({ current = "landing" }: NavbarProps) {
           justifyContent: "space-between",
         }}
       >
-        {/* Minimalist Brand Logo & Wordmark */}
+        {/* Architectural Brand Logo & Wordmark */}
         <Link
           href="/"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
+            gap: "9px",
             textDecoration: "none",
             color: "var(--color-ink)",
             zIndex: 60,
           }}
           onClick={() => setMobileMenuOpen(false)}
         >
-          {/* Bauhaus Architectural Glyph */}
-          <div
-            style={{
-              width: "20px",
-              height: "20px",
-              border: "1.5px solid var(--color-ink)",
-              borderRadius: "4px",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <div
-              style={{
-                width: "5px",
-                height: "5px",
-                borderRadius: "50%",
-                backgroundColor: "var(--color-ink)",
-              }}
-            />
-          </div>
-          <span style={{ fontWeight: 600, fontSize: "14.5px", letterSpacing: "-0.015em" }}>
+          <BrandLogo size={24} variant="ink" />
+          <span style={{ fontWeight: 600, fontSize: "15px", letterSpacing: "-0.02em" }}>
             Guardrail Labs
           </span>
         </Link>

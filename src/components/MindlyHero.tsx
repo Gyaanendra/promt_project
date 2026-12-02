@@ -207,7 +207,7 @@ export default function MindlyHero() {
               style={{
                 fontStyle: "italic",
                 fontWeight: 400,
-                color: "var(--color-graphite)",
+                color: "#1b489e",
               }}
             >
               for a bulletproof bot.
