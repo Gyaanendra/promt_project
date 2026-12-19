@@ -15,11 +15,10 @@ export interface GenerateOptions {
 }
 
 export class LLMError extends Error {
-  constructor(
-    message: string,
-    public status = 502,
-  ) {
+  status: number;
+  constructor(message: string, status = 502) {
     super(message);
+    this.status = status;
   }
 }
 
